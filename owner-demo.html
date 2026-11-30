@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>医院管理 公開DEMO | DPRO MEDICAL</title>
+<link rel="stylesheet" href="clinic.css">
+<style>
+.settings-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}.settings-card h3{margin:0 0 6px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 0;border-top:1px solid #e5e7eb}.setting-row:first-of-type{border-top:0}.setting-copy{min-width:0}.setting-copy strong{display:block}.switch{position:relative;display:inline-flex;flex:0 0 auto;width:52px;height:30px}.switch input{position:absolute;opacity:0;pointer-events:none}.switch span{width:52px;height:30px;border-radius:999px;background:#cbd5e1;position:relative;transition:.18s}.switch span:after{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;border-radius:50%;background:white;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:.18s}.switch input:checked+span{background:#1769aa}.switch input:checked+span:after{transform:translateX(22px)}.settings-select{min-width:150px}.settings-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}.settings-message{font-size:13px}.settings-message.ok{color:#166534}.settings-message.err{color:#991b1b}.booking-setting-list{display:grid;gap:10px}.booking-setting-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,240px) 88px;gap:10px;align-items:center;padding:12px;border:1px solid #e5e7eb;border-radius:12px}.booking-setting-name strong{display:block}.booking-setting-name small{color:#64748b}.booking-setting-item select{width:100%}.booking-setting-item .btn{width:100%}.settings-note{font-size:13px;color:#64748b;line-height:1.6}.settings-loading{opacity:.65;pointer-events:none}@media(max-width:900px){.settings-grid{grid-template-columns:1fr}}@media(max-width:620px){.booking-setting-item{grid-template-columns:1fr}.settings-select{width:100%;min-width:0}.setting-row{align-items:flex-start}.switch{margin-top:2px}}
+
+[hidden]{display:none!important}.demo-login{max-width:520px;margin:8vh auto;padding:28px;background:#fff;border:1px solid #dbe3e8;border-radius:18px;box-shadow:var(--shadow)}.demo-login h1{font-size:26px;margin:8px 0}.demo-login input{width:100%;padding:12px;margin:8px 0 14px;border:1px solid #b8c9d0;border-radius:10px;font:inherit}.demo-login .btn{width:100%;min-height:48px}.demo-login p{line-height:1.7}.demo-login a{display:inline-block;margin-top:14px}.demo-banner{padding:12px 15px;border:1px solid #b7ddca;background:#e7f5ed;border-radius:12px;margin-bottom:14px;font-size:14px;line-height:1.6}.demo-nav-foot{display:grid;gap:8px;margin-top:20px}.demo-nav-foot a{color:#fff;text-decoration:underline;font-size:14px;padding:8px}.sidebar{overflow:auto}.demo-kpi-action{display:block;margin-top:10px;width:100%;min-height:36px;font-size:12px}.kpi .label,.kpi .value{overflow-wrap:anywhere}.demo-back{margin-bottom:14px}.main{min-width:0}.flow{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}.section .toolbar input{min-width:0!important;max-width:100%}#appointments [data-render=appointments]>.toolbar button{display:none}.demo-note{font-size:13px;color:#60707d;line-height:1.6}@media(max-width:820px){.demo-login{margin:5vh 12px}.demo-nav-foot{display:flex;flex-wrap:wrap;margin-top:8px}.sidebar{overflow:visible}.topbar{align-items:stretch}}
+</style>
+</head>
+<body>
+<section id="demo-login" class="demo-login"><div class="muted">DPRO MEDICAL / PUBLIC DEMO</div><h1>医院管理DEMO</h1><p>実装済みの医院管理画面を架空データで体験できます。メールアドレスの登録は不要です。</p><form id="demo-form"><label for="demo-code">DEMOコード（1234）</label><input id="demo-code" type="password" inputmode="numeric" autocomplete="off" required><button class="btn primary" id="demo-enter" type="submit">医院管理DEMOを開く</button></form><p id="demo-error" role="status" aria-live="polite"></p><p class="demo-note">1234は体験用コードであり、本番認証ではありません。変更はこの画面内の架空データだけに反映し、再読み込みでリセットします。</p><a href="medical-public-demo.html">30秒体験・診療科別画面へ</a></section>
+<div class="app" id="demo-app" hidden>
+<aside class="sidebar"><div class="brand">DPRO MEDICAL<small>医院管理</small></div><nav class="nav">
+<button class="active" data-nav="dashboard">ダッシュボード</button><button data-nav="today">本日の患者</button><button data-nav="appointments">予約</button><button data-nav="reception">受付</button><button data-nav="workflow">院内状況</button><button data-nav="patients">患者</button><button data-nav="questionnaire">問診</button><button data-nav="doctors">医師</button><button data-nav="staff">スタッフ</button><button data-nav="line">LINE</button><button data-nav="homepage">ホームページ</button><button data-nav="settings">設定</button>
+</nav><div class="demo-nav-foot"><a href="guide-center.html" target="_blank" rel="noopener">操作ガイド</a><a href="medical-public-demo.html">公開DEMO一覧</a><button class="btn" type="button" id="demo-logout">DEMO終了・リセット</button></div></aside>
+<main class="main"><header class="topbar"><div><div class="muted">DPRO MEDICAL / 本日の医院運用</div><h1 id="page-title">ダッシュボード</h1></div></header><div class="demo-banner"><strong>架空データ専用・医院管理DEMO</strong>｜本番接続なし。操作はこのページ内だけに反映されます。一般診療のサンプルです。</div><button type="button" id="demo-back" class="btn demo-back" hidden>← ダッシュボードへ戻る</button>
+<section id="dashboard" class="section active"><div class="grid kpis"><div class="card kpi"><div class="label">本日予約</div><div class="value" data-kpi="appointmentsToday"></div></div><div class="card kpi"><div class="label">受付済</div><div class="value" data-kpi="checkedIn"></div></div><div class="card kpi"><div class="label">現在待ち</div><div class="value" data-kpi="waitingNow"></div></div><div class="card kpi"><div class="label">診察中</div><div class="value" data-kpi="consultingNow"></div></div><div class="card kpi"><div class="label">完了</div><div class="value" data-kpi="completed"></div></div><div class="card kpi"><div class="label">平均待ち</div><div class="value"><span data-kpi="avgWaitMin"></span><small>分</small></div></div></div><div class="grid two-col"><div class="card"><h2>次に対応すべき患者</h2><div data-render="workflow"></div></div><div class="card"><h2>運用状況</h2><p class="permission-note">本日の受付・待ち・診察状況をまとめて確認できます。</p><div class="notice">医院の運用設定に応じて、必要な工程だけを表示します。</div></div></div></section>
+<section id="today" class="section"><h2>本日の患者</h2><div data-render="today"></div></section>
+<section id="appointments" class="section"><h2>予約管理</h2><p class="demo-note">現在はサンプルの当日予約を表示します。月間・週間の体験は未対応です。</p><div data-render="appointments"></div></section>
+<section id="reception" class="section"><h2>受付</h2><div data-render="reception"></div></section>
+<section id="workflow" class="section"><h2>院内状況</h2><div data-render="workflow"></div></section>
+<section id="patients" class="section"><h2>患者検索</h2><div class="toolbar"><input placeholder="患者番号・氏名・カナ・電話番号" oninput="document.querySelector('#patients [data-render=patients]').dataset.q=this.value"></div><div data-render="patients"></div><p class="permission-note">電子カルテ本体ではありません。受付・予約・問診・運用導線に必要な情報のみ扱います。</p></section>
+<section id="questionnaire" class="section"><h2>問診確認</h2><div data-render="questionnaire"></div></section>
+<section id="doctors" class="section"><h2>医師管理</h2><div data-render="doctors"></div></section>
+<section id="staff" class="section"><h2>スタッフ</h2><div class="card">スタッフ画面では、本日の患者・受付・院内状況・患者検索・問診確認を利用できます。</div></section>
+<section id="line" class="section"><h2>LINE</h2><div class="card">LINEから利用する予約・受付・問診などの連携状況を確認します。</div></section>
+<section id="homepage" class="section"><h2>ホームページ</h2><div class="card">医院ホームページの公開情報と患者向け導線を確認します。</div></section>
+<section id="settings" class="section"><h2>設定</h2><div class="notice">医院設定の保存・外部連携はこの公開DEMOでは行えません。実運用時は本番認証と権限確認が必要です。</div></section>
+</main></div>
+<script>
+(function(){'use strict';
+const $=id=>document.getElementById(id), form=$('demo-form'), error=$('demo-error');
+let started=false;
+const load=src=>new Promise((resolve,reject)=>{const el=document.createElement('script');el.src=src;el.onload=resolve;el.onerror=()=>reject(Error('DEMO素材を読み込めません'));document.head.appendChild(el)});
+const dashboard=()=>document.querySelector('[data-nav="dashboard"]').click();
+$('demo-logout').onclick=()=>location.reload();$('demo-back').onclick=dashboard;
+form.addEventListener('submit',async e=>{e.preventDefault();if(started)return;if($('demo-code').value.trim()!=='1234'){error.textContent='DEMOコードは1234です。';return}started=true;$('demo-enter').disabled=true;error.textContent='読み込み中';try{
+Object.defineProperty(window,'DPRO_MEDICAL_CLINIC_CONFIG',{value:Object.freeze({environmentMode:'demo',mockMode:true,mode:'mock',apiBaseUrl:'',clinicId:'',role:'owner'}),writable:false,configurable:false});
+await load('clinic-mock-data.js');const m=window.DPROMedicalMock;
+if(!m||m.meta.environment!=='demo')throw Error('架空データを確認できません');
+m.meta.businessDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+m.patients.forEach((p,i)=>{p.name='DEMO患者 '+(i+1);p.kana='デモカンジャ';p.phone='';});m.doctors.forEach((p,i)=>{p.name='DEMO医師 '+(i+1);});
+await load('clinic-api-adapter.js');if(window.DPROMedicalClinicApi.config.mode!=='mock')throw Error('DEMOモードではありません');
+await load('clinic-action-feedback.js');await load('clinic.js');
+const targets=['appointments','today','workflow','workflow','workflow','workflow'];document.querySelectorAll('#dashboard .kpi').forEach((card,i)=>{const button=document.createElement('button');button.type='button';button.className='btn demo-kpi-action';button.textContent='詳細を確認';button.onclick=()=>document.querySelector('[data-nav="'+targets[i]+'"]').click();card.append(button)});
+document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>{$('demo-back').hidden=b.dataset.nav==='dashboard';window.scrollTo(0,0)}));
+$('demo-code').value='';$('demo-login').hidden=true;$('demo-app').hidden=false;
+}catch(err){error.textContent='DEMOを開始できませんでした。再読み込みしてください。';console.error(err);}});
+})();
+</script>
+</body></html>
