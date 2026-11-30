@@ -182,6 +182,8 @@ a{color:inherit}
   .mobile-dock .dock-primary{background:#fff;color:var(--navy)}
   .mobile-dock .dock-secondary{background:rgba(255,255,255,.12);color:#fff}
 }
+
+.direct-entry{margin:18px 0 10px;padding:16px;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--ink)}.direct-entry h2{font-size:18px;margin:0 0 4px}.direct-entry p{margin:0 0 10px;color:var(--muted);font-size:13px}.direct-entry-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.direct-entry-grid button{font:inherit;font-size:14px;font-weight:800;min-height:48px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--navy);cursor:pointer}.direct-entry-grid button:first-child{background:#a51743;color:white;border-color:#a51743}.direct-entry-grid button:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}@media(max-width:760px){.direct-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.direct-entry-grid button:first-child{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -204,6 +206,8 @@ a{color:inherit}
     <a class="hero-btn" href="https://dpro-shop.com/systems/medical" target="_blank" rel="noopener">公式サイトで導入を見る ↗</a>
   </div>
 
+<!-- DPRO MEDICAL DIRECT ENTRY R1 -->
+  <section class="direct-entry" aria-label="役割別公開デモ入口"><h2>見たい画面から直接体験</h2><p>架空データによる公開体験です。医院管理PCから始めても、他の画面へ切り替えられます。</p><div class="direct-entry-grid"><button type="button" data-direct-role="owner" onclick="goRole('owner')">医院管理PC</button><button type="button" data-direct-role="patient" onclick="goRole('patient')">患者スマホ</button><button type="button" data-direct-role="ipad" onclick="goRole('ipad')">受付iPad</button><button type="button" data-direct-role="staff" onclick="goRole('staff')">スタッフ</button><button type="button" data-direct-role="hp" onclick="goRole('hp')">医院HP</button></div></section>
   <div class="sales-tip">おすすめの見方：①患者スマホで「予約・受付」 → ②医院管理PCへ切替 → ③診療科モデルを変更。DPRO MEDICALの強みが最短で伝わります。</div>
 
   <div class="api"><span id="apiDot" class="dot"></span><div><strong id="apiText">共通基盤を確認中</strong><small>公開DEMOの接続状態を確認しています。体験操作は架空データのみを使用します。</small></div></div>
@@ -290,6 +294,12 @@ const ROLES={
   hp:{label:"医院HP",desc:"案内・予約導線"}
 };
 let preset="STANDARD",role="patient",checked=false;
+// Public demo only: allowlisted selection; no authentication or data writes.
+const entryParams=new URLSearchParams(location.search);
+const requestedRole=entryParams.get('role'),requestedPreset=entryParams.get('preset');
+const directEntry=Object.prototype.hasOwnProperty.call(ROLES,requestedRole);
+if(directEntry)role=requestedRole;
+if(Object.prototype.hasOwnProperty.call(PRESETS,requestedPreset))preset=requestedPreset;
 const pGrid=document.getElementById("presetGrid"),rTabs=document.getElementById("roleTabs");
 
 for(const [k,p] of Object.entries(PRESETS)){
@@ -405,6 +415,7 @@ function render(){
   document.getElementById("screen").innerHTML=html;
 }
 renderAll();
+if(directEntry)requestAnimationFrame(()=>document.getElementById('viewer').scrollIntoView({behavior:'instant',block:'start'}));
 
 (async()=>{
   const dot=document.getElementById("apiDot"),text=document.getElementById("apiText");
