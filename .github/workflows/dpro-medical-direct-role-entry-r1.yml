@@ -1,0 +1,107 @@
+name: DPRO MEDICAL direct role entry R1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dpro-medical-direct-role-entry-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: dpro-medical-direct-role-entry-r1
+  cancel-in-progress: false
+jobs:
+  apply-and-qa:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated browser QA
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Patch and verify before commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PATCH'
+          from pathlib import Path
+          import subprocess
+          p=Path('medical-public-demo.html')
+          s=p.read_bytes().decode('utf-8')
+          marker='<!-- DPRO MEDICAL DIRECT ENTRY R1 -->'
+          if marker not in s:
+              assert subprocess.check_output(['git','hash-object',str(p)],text=True).strip()=='c363c326399b0117d40ae5d48ba230c3cd929e2e', 'Source changed; review before patch'
+              def rep(a,b):
+                  global s
+                  assert s.count(a)==1, a
+                  s=s.replace(a,b,1)
+              rep('</style>', '\n.direct-entry{margin:18px 0 10px;padding:16px;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--ink)}.direct-entry h2{font-size:18px;margin:0 0 4px}.direct-entry p{margin:0 0 10px;color:var(--muted);font-size:13px}.direct-entry-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.direct-entry-grid button{font:inherit;font-size:14px;font-weight:800;min-height:48px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--navy);cursor:pointer}.direct-entry-grid button:first-child{background:#a51743;color:white;border-color:#a51743}.direct-entry-grid button:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}@media(max-width:760px){.direct-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.direct-entry-grid button:first-child{grid-column:1/-1}}\n</style>')
+              rep('  <div class="sales-tip">', marker+'\n  <section class="direct-entry" aria-label="役割別公開デモ入口"><h2>見たい画面から直接体験</h2><p>架空データによる公開体験です。医院管理PCから始めても、他の画面へ切り替えられます。</p><div class="direct-entry-grid"><button type="button" data-direct-role="owner" onclick="goRole(\'owner\')">医院管理PC</button><button type="button" data-direct-role="patient" onclick="goRole(\'patient\')">患者スマホ</button><button type="button" data-direct-role="ipad" onclick="goRole(\'ipad\')">受付iPad</button><button type="button" data-direct-role="staff" onclick="goRole(\'staff\')">スタッフ</button><button type="button" data-direct-role="hp" onclick="goRole(\'hp\')">医院HP</button></div></section>\n  <div class="sales-tip">')
+              rep('let preset="STANDARD",role="patient",checked=false;', 'let preset="STANDARD",role="patient",checked=false;\n// Public demo only: allowlisted selection; no authentication or data writes.\nconst entryParams=new URLSearchParams(location.search);\nconst requestedRole=entryParams.get(\'role\'),requestedPreset=entryParams.get(\'preset\');\nconst directEntry=Object.prototype.hasOwnProperty.call(ROLES,requestedRole);\nif(directEntry)role=requestedRole;\nif(Object.prototype.hasOwnProperty.call(PRESETS,requestedPreset))preset=requestedPreset;')
+              rep('renderAll();\n\n(async()=>{', "renderAll();\nif(directEntry)requestAnimationFrame(()=>document.getElementById('viewer').scrollIntoView({behavior:'instant',block:'start'}));\n\n(async()=>{")
+              p.write_bytes(s.encode('utf-8'))
+          assert s.count(marker)==1 and s.count('data-direct-role=')==5
+          assert 'function startTour()' in s and 'function resetDemo()' in s
+          print('PASS public demo only; five direct role buttons and allowlisted initial selection')
+          PATCH
+          python - <<'QA'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          import threading,http.server,functools
+          root=Path.cwd()
+          server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root)))
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          base=f'http://127.0.0.1:{server.server_port}'
+          roles={'owner':'医院管理PC','patient':'患者スマホ','ipad':'受付iPad','staff':'スタッフ','hp':'医院HP'}
+          presets=['STANDARD','EYE','PEDIATRIC','ORTHO','BEAUTY','WOMEN']
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch()
+              for width,height in [(1440,900),(390,844)]:
+                  page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[]
+                  page.on('pageerror',lambda e:errors.append(str(e)))
+                  def route(r):
+                      if r.request.method!='GET':writes.append(r.request.method);r.abort();return
+                      if r.request.url.startswith(base+'/'):r.continue_()
+                      elif r.request.url.endswith('/api/medical/v1/health'):r.fulfill(status=200,content_type='application/json',body='{"ok":true}')
+                      else:r.abort()
+                  page.route('**/*',route)
+                  for role,label in roles.items():
+                      for preset in presets:
+                          page.goto(base+'/medical-public-demo.html?role='+role+'&preset='+preset)
+                          assert page.locator('#viewerTitle').inner_text()==label,(width,role,preset)
+                          assert page.locator('#activePresetBadge').inner_text().startswith(preset+'｜')
+                          assert page.locator('#screen').inner_text().strip()
+                  print(f'PASS {width}: 30 role/preset combinations')
+                  page.goto(base+'/medical-public-demo.html?role=__proto__&preset=constructor')
+                  assert page.locator('#viewerTitle').inner_text()=='患者スマホ'
+                  assert page.locator('#activePresetBadge').inner_text().startswith('STANDARD｜')
+                  page.locator('[data-direct-role="owner"]').click();assert page.locator('#viewerTitle').inner_text()=='医院管理PC'
+                  page.locator('button[onclick="startTour()"]').click();assert page.locator('#viewerTitle').inner_text()=='患者スマホ'
+                  page.locator('#screen button').filter(has_text='予約・受付').click()
+                  page.locator('#screen button').filter(has_text='医院管理PCを見る').click()
+                  assert '受付済 6→7、待ち 3→4' in page.locator('#screen').inner_text()
+                  page.locator('button[onclick="resetDemo()"]').click();assert page.locator('#viewerTitle').inner_text()=='患者スマホ'
+                  assert '予約済み' in page.locator('#screen').inner_text()
+                  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2'),width
+                  assert not errors,errors
+                  assert not writes,writes
+                  page.close();print(f'PASS {width}: invalid query, direct click, original tour, reset, viewport, zero writes/errors')
+              browser.close()
+          server.shutdown()
+          QA
+          git diff --check
+          git add -- medical-public-demo.html
+          if git diff --cached --quiet; then exit 0; fi
+          test "$(git diff --cached --name-only)" = "medical-public-demo.html"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'MEDICAL: safe direct role and preset public demo entry'
+          git push origin HEAD:main
+      - name: Request Pages publication (check result separately)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo 'Explicit Pages request unavailable; verify automatic Pages run separately'
