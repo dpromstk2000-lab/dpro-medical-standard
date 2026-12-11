@@ -1,0 +1,191 @@
+name: DPRO MEDICAL R13C isolated support QA
+on:
+  push:
+    branches: [medical-r13c-qa, main]
+    paths:
+      - '**.html'
+      - 'medical-support*'
+      - '.github/workflows/dpro-medical-r13c-support-qa.yml'
+      - '.github/workflows/dpro-medical-support-sync-v122-qa.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  r13c-isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Preserve business, auth, and legacy tutorial source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object DPRO_MEDICAL_LP_WRAP_QA_V1.2.json)" = 5b9e68f7b5a207974482edbef1cfde50ba8a3d30
+          test "$(git hash-object DPRO_MEDICAL_PRESENTATION_QA_REPORT_V1.0.json)" = 8e93ce9a2d60ddc5e4367ca09012d26e0707a243
+          test "$(git hash-object DPRO_MEDICAL_PRESENTATION_QA_REPORT_V1.1.json)" = 8bf04746aaaf3504d7d99f7c8959489ab533ddf8
+          test "$(git hash-object DPRO_MEDICAL_PRESENTATION_STANDARD_V1.0.json)" = 75aa4bcaaa4ccfe8fbe07efa5778b1f5b407aadf
+          test "$(git hash-object auth-supabase-auth-client.js)" = 081766af4e315fc54aad89656d23b8caf0fc6bf0
+          test "$(git hash-object clinic-action-feedback.js)" = 51c97dc709f35c3fa336ed52def33762e04500d6
+          test "$(git hash-object clinic-api-adapter.js)" = 04b48f27acfbe541df41d9744c32d43af373dcc9
+          test "$(git hash-object clinic-brushup10-mode-current.js)" = 3f94622f183ff4b3832d0bedbefc03dc10cc28ce
+          test "$(git hash-object clinic-mock-data.js)" = 5bf70e63cce7ef7d0c8ea1fdb25080df92d9e213
+          test "$(git hash-object clinic-patient-resolver.js)" = c29602947273afa7a7df7e1428fb258ac57b8800
+          test "$(git hash-object clinic-runtime-config.js)" = 785d47fcd16b343b8f539704c3370a61aa61bfc8
+          test "$(git hash-object clinic-settings.js)" = 5296630f387d684788a31eb24b5284bc81ac91f3
+          test "$(git hash-object clinic.js)" = 54b658dcb12c23457133b472a628370d057fb3e6
+          test "$(git hash-object config.js)" = f40c3dea67031a41e861db74ada545a3790075d3
+          test "$(git hash-object hp-brushup10-current-number.js)" = 9c9d02dbae87d5dfa7447003b9b316283f403a37
+          test "$(git hash-object hp-config-demo.js)" = 6a58d3ffceb34cdaca86f0cd09b4173d96ebab9c
+          test "$(git hash-object hp-config.js)" = c38119ecc809282bdf7e5bb5d14173af08879394
+          test "$(git hash-object hp-core-api.js)" = 4557f206386503340537d14f12a8b55cc1ffee7c
+          test "$(git hash-object hp-medical-hp.js)" = 4c52c4dbf444cd86d494ac2b595a5f0be2b51fa2
+          test "$(git hash-object hp-mock-data.js)" = e31f72fe52777b1bec3ca8c7dc1f943cd4ae91fb
+          test "$(git hash-object hp-waiting-live.js)" = 466ddc8426850bc1bbe96e14de5de9745ab70a3b
+          test "$(git hash-object index.html)" = 405e40f0d38f8c64a2df2cd4b4f4d052cf67663e
+          test "$(git hash-object ipad-checkin-live.js)" = e6792201a8eb383e4931e4c067543359867470a7
+          test "$(git hash-object ipad-permission-bridge.js)" = 5ad63fedd8d9e81aef3f73ebda7e5aecb9c77184
+          test "$(git hash-object line-entry.json)" = d14fa28536488a85cab00ca2b66356312a526808
+          test "$(git hash-object line-rich-menu-spec.json)" = a3c900e5145a719faa6e4c153914cdef943fb74a
+          test "$(git hash-object lp.html)" = 1feea6ddcc0e3fc2e5a27a84cc4f24bd1e7e9ec5
+          test "$(git hash-object medical-tutorial.js)" = ec43734c88c4b3be9941de0d5709094329a2fd17
+          test "$(git hash-object patient-api-adapter.js)" = c95433b5b4461ea47534eea29a2fe7e04a20f442
+          test "$(git hash-object patient-brushup10-reception-display.js)" = a30e4a191958fa4f7df94a7160766d1c5dc8a7d1
+          test "$(git hash-object patient-digital-card-qr.js)" = b2933084ed58d09390338f1b5995645c781955de
+          test "$(git hash-object patient-member-checkin-entry.js)" = df0c162ac45435801e36f19ee18c37f4e4eb4a6f
+          test "$(git hash-object patient-mock-data.js)" = 156f45e3340d344130262596b01c08fd94bd0d4c
+          test "$(git hash-object patient-reception-live.js)" = 80d5c280b6729ed7856fb0e771c0a943b56349d4
+          test "$(git hash-object patient-reception-post-checkin.js)" = 31ae415fafc263031d83f08c217ac651e8d818d9
+          test "$(git hash-object patient-reservation-post-action-cleanup.js)" = 391eb5326e188906371f7380f93acbdde9e5b0c4
+          test "$(git hash-object patient-reservation-self-service.js)" = 15bc032f88046f4ca984165dfeb974fb224e5422
+          test "$(git hash-object patient-runtime-config.js)" = c68e9b06d88c4012564c13879ca8568b06fb0045
+          node --check medical-support.js
+          node --check medical-support-data.js
+          node --check medical-support-docs.js
+          python - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          files={'owner.html':'owner','owner-ipad.html':'ipad','staff.html':'staff','member.html':'patient','patient-reservation.html':'patient','patient-reservation-detail.html':'patient','patient-reception.html':'patient','patient-questionnaire.html':'patient','patient-wait-status.html':'patient','patient-digital-card.html':'patient','patient-family.html':'patient','medical-site-index.html':'hp','owner-demo.html':'owner','owner-ipad-demo.html':'ipad','medical-site-demo.html':'hp','medical-public-demo.html':'patient'}
+          for f,r in files.items():
+           s=Path(f).read_text();assert s.count('src="medical-support.js"')==1 and f'data-role="{r}"' in s,f
+          assert 'guide-center.html' not in Path('owner-demo.html').read_text()
+          assert "connect-src 'none'" in Path('owner-demo.html').read_text()
+          assert "connect-src 'none'" in Path('owner-ipad-demo.html').read_text()
+          assert "connect-src 'none'" in Path('medical-site-demo.html').read_text()
+          assert 'medical-guide-center-v122-archive.html' not in Path('guide-center.html').read_text()
+          print('16 role surface wiring and demo guard checks passed; static, not production runtime proof')
+          PY
+      - name: Install isolated browser and PDF verification
+        run: |
+          python -m pip install playwright pymupdf
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Real Chromium QA (localhost only; all external requests blocked)
+        shell: bash
+        env:
+          MEDICAL_ROOT: ${{ github.workspace }}
+          QA_OUT: ${{ runner.temp }}/medical-r13c-evidence
+          CHROMIUM_PATH: /nonexistent
+        run: |
+          set -euo pipefail
+          mkdir -p "$QA_OUT"
+          printf '%s\n' "$GITHUB_SHA" > "$QA_OUT/commit-sha.txt"
+          python - <<'PY' | tee "$QA_OUT/qa.log"
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import os,json,threading,functools,http.server,sys
+          root=Path(os.getenv('MEDICAL_ROOT','/mnt/data/medical_work/dpro-medical-standard-main')).resolve();out=Path(os.getenv('QA_OUT','/mnt/data/medical_work/evidence')).resolve();out.mkdir(parents=True,exist_ok=True)
+          class H(http.server.SimpleHTTPRequestHandler):
+           def log_message(self,*a):pass
+          srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=str(root)));threading.Thread(target=srv.serve_forever,daemon=True).start();base=f'http://127.0.0.1:{srv.server_port}/';res=[];blocked=[];writes=[];errors=[]
+          def ck(n,f):
+           try:f();res.append([n,'PASS']);print('PASS',n,flush=True)
+           except Exception as e:res.append([n,'FAIL',str(e)]);print('FAIL',n,str(e)[:180],flush=True)
+          def must(v,m):
+           if not v:raise AssertionError(m)
+          with sync_playwright() as p:
+           opts={'args':['--no-sandbox']};ex=os.getenv('CHROMIUM_PATH','/usr/bin/chromium');
+           if Path(ex).exists():opts['executable_path']=ex
+           b=p.chromium.launch(**opts)
+           def ctx(w,h):
+            c=b.new_context(viewport={'width':w,'height':h},has_touch=w<500,is_mobile=w<500,device_scale_factor=1);c.set_default_timeout(3000)
+            def route(r):
+             q=r.request
+             if q.method not in ('GET','HEAD','OPTIONS'):writes.append([q.method,q.url]);r.abort()
+             elif q.url.startswith(base):r.continue_()
+             else:blocked.append([q.method,q.url]);r.abort()
+            c.route('**/*',route);c.on('page',lambda pg:pg.on('pageerror',lambda e:errors.append(str(e))));return c
+           def popup(pg):
+            pg.locator('.med-support-entry').click();pg.locator('#med-support-dialog[open]').wait_for();must(pg.locator('.med-support-entry:visible').count()==1,'duplicate');must(pg.locator('.med-card:visible').count()==3,'3 cards missing')
+           def bounds(pg):
+            return pg.evaluate('''()=>{let c=document.querySelector('#med-tour').getBoundingClientRect(),r=document.querySelector('#med-highlight').getBoundingClientRect();return {fit:c.left>=0&&c.top>=0&&c.right<=innerWidth+1&&c.bottom<=innerHeight+1,intersect:Math.max(0,Math.min(c.right,r.right)-Math.max(c.left,r.left))*Math.max(0,Math.min(c.bottom,r.bottom)-Math.max(c.top,r.top)),visible:!document.querySelector('#med-highlight').hidden}}''')
+           def walk(pg,n):
+            for i in range(n):
+             pg.wait_for_timeout(80);r=bounds(pg);must(r['fit'] and r['visible'] and r['intersect']==0,f'step {i+1} {r}');pg.locator('.med-next').click()
+            pg.locator('#med-tour').wait_for(state='hidden')
+           def tour(pg,n):
+            popup(pg);pg.locator('.med-card.green').click();pg.locator('#med-tour').wait_for(state='visible');walk(pg,n)
+           for w,h in [(1440,900),(768,900),(390,844),(320,640)]:
+            c=ctx(w,h);pg=c.new_page()
+            def owner():
+             pg.goto(base+'owner-demo.html');pg.locator('#demo-code').fill('1234');pg.locator('#demo-enter').click();pg.locator('#demo-app').wait_for(state='visible');pg.locator('[data-nav="patients"]').click();pg.locator('#patients [data-patient-search]').wait_for(state='visible');must(pg.locator('#patients input').count()==1,'duplicate patient search');pg.locator('#patients [data-patient-search]').fill('test');pg.locator('#patients .patient-module-results').get_by_text('該当患者なし',exact=True).wait_for();popup(pg);pg.screenshot(path=str(out/f'popup-{w}.png'));must(pg.locator('.med-cards').evaluate('(e)=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==(3 if w>600 else 1),'columns');pg.keyboard.press('Escape');must(pg.locator('#patients [data-patient-search]').input_value()=='test' and pg.locator('#patients.active').count()==1,'state lost')
+            ck(f'owner login, popup and state {w}',owner)
+            def tabs():
+             for cl,url in [('blue','guide-center.html?role=owner'),('yellow','medical-support-print.html?role=owner')]:
+              popup(pg)
+              with pg.expect_popup() as ev:pg.locator('.med-card.'+cl).click()
+              tab=ev.value;tab.wait_for_load_state();must(tab.url.endswith(url) and tab.locator('.role[aria-pressed=true]').get_attribute('data-role')=='owner','tab route');tab.locator('#close-tab').click();tab.wait_for_event('close',timeout=2000) if not tab.is_closed() else None
+             must(pg.locator('#patients [data-patient-search]').input_value()=='test','input lost')
+            ck(f'actual separate tabs {w}',tabs)
+            def ot():
+             tour(pg,12);pg.wait_for_timeout(100);must(pg.locator('#patients.active').count()==1 and pg.locator('#patients [data-patient-search]').input_value()=='test','restore failed')
+            ck(f'owner all 12 steps {w}',ot)
+            def drag():
+             popup(pg);pg.locator('.med-card.green').click();pg.wait_for_timeout(100);r=pg.locator('.med-drag').bounding_box();a=pg.locator('#med-tour').bounding_box();x,y=r['x']+15,r['y']+10;dx=-40 if a['x']>45 else 40;dy=-45 if a['y']>55 else 45
+             if w<500:
+              s=c.new_cdp_session(pg);s.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]});s.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx,'y':y+dy}]});s.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+             else:pg.mouse.move(x,y);pg.mouse.down();pg.mouse.move(x+dx,y+dy,steps=5);pg.mouse.up()
+             z=pg.locator('#med-tour').bounding_box();must(abs(z['x']-a['x'])+abs(z['y']-a['y'])>8,'drag not moved');must(bounds(pg)['fit'],'card outside');pg.locator('.med-tour-close').click()
+            ck(f'owner {"touch" if w<500 else "mouse"} drag {w}',drag);c.close()
+           for w,h in [(1440,900),(768,900),(390,844),(320,640)]:
+            c=ctx(w,h);pg=c.new_page()
+            for role,n in [('patient',5),('owner',3),('ipad',3),('staff',3),('hp',4)]:
+             def pub():
+              pg.goto(base+'medical-public-demo.html?role='+role);must(pg.locator('.med-support-entry:visible').count()==1,'entry');must(pg.locator('#dpro-guide-launcher:visible,#dpro-tutorial-launcher:visible').count()==0,'old entry');tour(pg,n);must(pg.locator('.role-card.active').get_attribute('data-role')==role,'role restore')
+             ck(f'comparison {role} {w}',pub)
+            def f10():
+             pg.goto(base+'medical-public-demo.html?role=patient&preset=ORTHO');pg.locator('.phone .cta.primary').click();state=pg.evaluate('DPROMedicalR13CDemoView.get()');popup(pg);pg.locator('.med-card.green').click();pg.locator('.med-first10').click();walk(pg,10);must(pg.evaluate('DPROMedicalR13CDemoView.get()')==state,'view not restored')
+            ck(f'comparison First10 {w}',f10)
+            def ip():
+             pg.goto(base+'owner-ipad-demo.html');pg.wait_for_function("window.DPROMedicalClinicApi?.config?.mode==='mock'");tour(pg,4)
+            ck(f'independent ipad {w}',ip)
+            def hp():
+             pg.goto(base+'medical-site-demo.html');pg.wait_for_timeout(100);tour(pg,5)
+            ck(f'independent HP {w}',hp);c.close()
+           c=ctx(1440,900);pg=c.new_page()
+           for role,n in {'owner':16,'ipad':6,'staff':7,'patient':10,'hp':6}.items():
+            def gd():
+             pg.goto(base+'guide-center.html?role='+role);must(pg.locator('.topic').count()==n and pg.locator('details').count()==3,'guide count');
+             for i in range(n):
+              pg.locator('.topic').nth(i).click();must(pg.locator('#content h3').inner_text() in pg.locator('.topic').nth(i).inner_text(),'wrong topic')
+             pg.set_viewport_size({'width':320,'height':640});pg.locator('#topic-select').select_option(str(n-1));must(pg.locator('#content h3').inner_text() in pg.locator('#topic-select option:checked').inner_text(),'mobile topic');pg.set_viewport_size({'width':1440,'height':900})
+            ck(f'guide {role} {n} topics',gd)
+            for typ in ['quick','detail']:
+             def pr():
+              import fitz
+              pg.goto(base+'medical-support-print.html?role='+role);pg.evaluate('window.print=()=>window.__printed=true');pg.locator('#'+typ+'-print').click();must(pg.evaluate('window.__printed===true'),'not printed');titles=pg.locator('#sheet article h3').all_inner_texts();pdf=out/f'{role}-{typ}.pdf';pg.pdf(path=str(pdf),prefer_css_page_size=True,print_background=True);doc=fitz.open(pdf);must(all(abs(x.rect.width-595.28)<2 and abs(x.rect.height-841.89)<2 for x in doc),'not A4');must(len(doc)==1 if typ=='quick' else len(doc)==(n+5)//6,f'{len(doc)} pages');must(all(len(x.get_text().strip())>30 for x in doc),'blank');must(all(any(t.replace(' ','') in x.get_text().replace('\n','').replace(' ','') for t in titles) for x in doc),'page contains no topic');joined=''.join(x.get_text().replace('\n','').replace(' ','') for x in doc);must(all(t.replace(' ','') in joined for t in titles),'heading absent');print('PDF',role,typ,len(doc),flush=True)
+             ck(f'print {role} {typ}',pr)
+           c.close();b.close()
+          ck('no external write attempt',lambda:must(not writes,str(writes)));ck('no page errors',lambda:must(not errors,str(errors[:5])));rep={'results':res,'pass':sum(x[1]=='PASS' for x in res),'fail':sum(x[1]=='FAIL' for x in res),'blocked':blocked,'writes':writes,'page_errors':errors,'scope':'isolated localhost; no production auth/API or public/physical print'};(out/'qa-results.json').write_text(json.dumps(rep,ensure_ascii=False,indent=2));print('TOTAL',rep['pass'],rep['fail'],flush=True);sys.exit(bool(rep['fail']))
+          PY
+      - name: Preserve QA evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: medical-r13c-qa-evidence
+          path: ${{ runner.temp }}/medical-r13c-evidence
+          if-no-files-found: warn
