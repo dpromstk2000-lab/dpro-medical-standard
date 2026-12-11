@@ -10,6 +10,7 @@ DEMO DATA: fictional only; no production writes
 <!doctype html>
 <html lang="ja">
 <head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://dpro-medical-core.dpromstk2000.workers.dev/api/medical/v1/health; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>DPRO MEDICAL｜公開LIVE DEMO｜6診療科モデル・5画面を30秒体験</title>
@@ -185,7 +186,7 @@ a{color:inherit}
 
 .direct-entry{margin:18px 0 10px;padding:16px;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--ink)}.direct-entry h2{font-size:18px;margin:0 0 4px}.direct-entry p{margin:0 0 10px;color:var(--muted);font-size:13px}.direct-entry-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.direct-entry-grid button{font:inherit;font-size:14px;font-weight:800;min-height:48px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--navy);cursor:pointer}.direct-entry-grid button:first-child{background:#a51743;color:white;border-color:#a51743}.direct-entry-grid button:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}@media(max-width:760px){.direct-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.direct-entry-grid button:first-child{grid-column:1/-1}}
 </style>
-</head>
+<link rel="stylesheet" href="medical-support.css"></head>
 <body>
 <main class="wrap">
 <section class="hero">
@@ -415,6 +416,8 @@ function render(){
   else html=hpView(p);
   document.getElementById("screen").innerHTML=html;
 }
+// R13C tutorial: only presentation state; no business mutation or checked reset on select.
+window.DPROMedicalR13CDemoView=Object.freeze({get:()=>({preset,role,checked}),select:v=>{if(v.preset&&Object.hasOwn(PRESETS,v.preset))preset=v.preset;if(v.role&&Object.hasOwn(ROLES,v.role))role=v.role;renderAll()},restore:v=>{if(Object.hasOwn(PRESETS,v.preset)&&Object.hasOwn(ROLES,v.role)){preset=v.preset;role=v.role;checked=v.checked===true;renderAll()}}});
 renderAll();
 if(directEntry)requestAnimationFrame(()=>document.getElementById('viewer').scrollIntoView({behavior:'instant',block:'start'}));
 
@@ -430,6 +433,7 @@ if(directEntry)requestAnimationFrame(()=>document.getElementById('viewer').scrol
   }
 })();
 </script>
-<script id="dpro-medical-tutorial-loader">(function(){var s=document.createElement("script");s.src="medical-tutorial.js?v="+Date.now();s.async=true;document.body.appendChild(s);})();</script>
+<script src="medical-tutorial.js" id="dpro-medical-tutorial-loader"></script>
+<script src="medical-support-data.js"></script><script src="medical-support.js" data-role="patient" data-host="#roleTabs"></script>
 </body>
 </html>
