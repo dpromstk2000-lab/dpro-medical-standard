@@ -29,7 +29,7 @@ jobs:
           check_blob medical-tutorial.js ec43734c88c4b3be9941de0d5709094329a2fd17
           check_blob medical-public-demo.html c6a496e25fa9e6004f10a7679eebf961299870ef
           check_blob index.html 405e40f0d38f8c64a2df2cd4b4f4d052cf67663e
-          check_blob owner.html fbb02e3ad8604511926977825fe0d42e6c60980a
+          check_blob owner.html 0a3563c01d2fb96f52277560611a9932c280372e
           check_blob member.html 5c981c0ec16d634ca5a81d21c10d0800933129cf
           check_blob staff.html a8ef668952223457f03a59ad73b94ec8de0f306b
           check_blob owner-ipad.html 0606586650a455efcce1cc182914abd5fd9e417e

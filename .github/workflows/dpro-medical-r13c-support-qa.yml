@@ -132,17 +132,17 @@ jobs:
            for w,h in [(1440,900),(768,900),(390,844),(320,640)]:
             c=ctx(w,h);pg=c.new_page()
             def owner():
-             pg.goto(base+'owner-demo.html');pg.locator('#demo-code').fill('1234');pg.locator('#demo-enter').click();pg.locator('#demo-app').wait_for(state='visible');pg.locator('[data-nav="patients"]').click();pg.locator('#patients input').fill('test');popup(pg);pg.screenshot(path=str(out/f'popup-{w}.png'));must(pg.locator('.med-cards').evaluate('(e)=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==(3 if w>600 else 1),'columns');pg.keyboard.press('Escape');must(pg.locator('#patients input').input_value()=='test' and pg.locator('#patients.active').count()==1,'state lost')
+             pg.goto(base+'owner-demo.html');pg.locator('#demo-code').fill('1234');pg.locator('#demo-enter').click();pg.locator('#demo-app').wait_for(state='visible');pg.locator('[data-nav="patients"]').click();pg.locator('#patients [data-patient-search]').wait_for(state='visible');must(pg.locator('#patients input').count()==1,'duplicate patient search');pg.locator('#patients [data-patient-search]').fill('test');pg.locator('#patients .patient-module-results').get_by_text('該当患者なし',exact=True).wait_for();popup(pg);pg.screenshot(path=str(out/f'popup-{w}.png'));must(pg.locator('.med-cards').evaluate('(e)=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==(3 if w>600 else 1),'columns');pg.keyboard.press('Escape');must(pg.locator('#patients [data-patient-search]').input_value()=='test' and pg.locator('#patients.active').count()==1,'state lost')
             ck(f'owner login, popup and state {w}',owner)
             def tabs():
              for cl,url in [('blue','guide-center.html?role=owner'),('yellow','medical-support-print.html?role=owner')]:
               popup(pg)
               with pg.expect_popup() as ev:pg.locator('.med-card.'+cl).click()
               tab=ev.value;tab.wait_for_load_state();must(tab.url.endswith(url) and tab.locator('.role[aria-pressed=true]').get_attribute('data-role')=='owner','tab route');tab.locator('#close-tab').click();tab.wait_for_event('close',timeout=2000) if not tab.is_closed() else None
-             must(pg.locator('#patients input').input_value()=='test','input lost')
+             must(pg.locator('#patients [data-patient-search]').input_value()=='test','input lost')
             ck(f'actual separate tabs {w}',tabs)
             def ot():
-             tour(pg,12);pg.wait_for_timeout(100);must(pg.locator('#patients.active').count()==1 and pg.locator('#patients input').input_value()=='test','restore failed')
+             tour(pg,12);pg.wait_for_timeout(100);must(pg.locator('#patients.active').count()==1 and pg.locator('#patients [data-patient-search]').input_value()=='test','restore failed')
             ck(f'owner all 12 steps {w}',ot)
             def drag():
              popup(pg);pg.locator('.med-card.green').click();pg.wait_for_timeout(100);r=pg.locator('.med-drag').bounding_box();a=pg.locator('#med-tour').bounding_box();x,y=r['x']+15,r['y']+10;dx=-40 if a['x']>45 else 40;dy=-45 if a['y']>55 else 45
@@ -177,7 +177,7 @@ jobs:
             for typ in ['quick','detail']:
              def pr():
               import fitz
-              pg.goto(base+'medical-support-print.html?role='+role);pg.evaluate('window.print=()=>window.__printed=true');pg.locator('#'+typ+'-print').click();must(pg.evaluate('window.__printed===true'),'not printed');titles=pg.locator('#sheet article h3').all_inner_texts();pdf=out/f'{role}-{typ}.pdf';pg.pdf(path=str(pdf),prefer_css_page_size=True,print_background=True);doc=fitz.open(pdf);must(all(abs(x.rect.width-595.28)<2 and abs(x.rect.height-841.89)<2 for x in doc),'not A4');must(len(doc)==1 if typ=='quick' else len(doc)>=1,f'{len(doc)} pages');must(all(len(x.get_text().strip())>30 for x in doc),'blank');joined=''.join(x.get_text().replace('\n','').replace(' ','') for x in doc);must(all(t.replace(' ','') in joined for t in titles),'heading absent');print('PDF',role,typ,len(doc),flush=True)
+              pg.goto(base+'medical-support-print.html?role='+role);pg.evaluate('window.print=()=>window.__printed=true');pg.locator('#'+typ+'-print').click();must(pg.evaluate('window.__printed===true'),'not printed');titles=pg.locator('#sheet article h3').all_inner_texts();pdf=out/f'{role}-{typ}.pdf';pg.pdf(path=str(pdf),prefer_css_page_size=True,print_background=True);doc=fitz.open(pdf);must(all(abs(x.rect.width-595.28)<2 and abs(x.rect.height-841.89)<2 for x in doc),'not A4');must(len(doc)==1 if typ=='quick' else len(doc)==(n+5)//6,f'{len(doc)} pages');must(all(len(x.get_text().strip())>30 for x in doc),'blank');must(all(any(t.replace(' ','') in x.get_text().replace('\n','').replace(' ','') for t in titles) for x in doc),'page contains no topic');joined=''.join(x.get_text().replace('\n','').replace(' ','') for x in doc);must(all(t.replace(' ','') in joined for t in titles),'heading absent');print('PDF',role,typ,len(doc),flush=True)
              ck(f'print {role} {typ}',pr)
            c.close();b.close()
           ck('no external write attempt',lambda:must(not writes,str(writes)));ck('no page errors',lambda:must(not errors,str(errors[:5])));rep={'results':res,'pass':sum(x[1]=='PASS' for x in res),'fail':sum(x[1]=='FAIL' for x in res),'blocked':blocked,'writes':writes,'page_errors':errors,'scope':'isolated localhost; no production auth/API or public/physical print'};(out/'qa-results.json').write_text(json.dumps(rep,ensure_ascii=False,indent=2));print('TOTAL',rep['pass'],rep['fail'],flush=True);sys.exit(bool(rep['fail']))
