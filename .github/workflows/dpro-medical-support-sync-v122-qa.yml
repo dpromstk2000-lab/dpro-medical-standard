@@ -2,7 +2,7 @@ name: DPRO MEDICAL Support Sync V1.2.2 QA
 
 on:
   push:
-    branches: [main]
+    branches: [main, medical-r13c-qa]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Verify frozen Tutorial and Core blobs
+      - name: Verify frozen Tutorial and R13C reviewed presentation blobs
         shell: bash
         run: |
           set -euo pipefail
@@ -27,12 +27,12 @@ jobs:
             test "$actual" = "$expected"
           }
           check_blob medical-tutorial.js ec43734c88c4b3be9941de0d5709094329a2fd17
-          check_blob medical-public-demo.html c363c326399b0117d40ae5d48ba230c3cd929e2e
+          check_blob medical-public-demo.html c6a496e25fa9e6004f10a7679eebf961299870ef
           check_blob index.html 405e40f0d38f8c64a2df2cd4b4f4d052cf67663e
-          check_blob owner.html 1f4bf577e758f6c540fa612f26ae04c0ef3db190
-          check_blob member.html 40f1c069ae3e6b7918f9fb454ec69f9268f1c5e1
-          check_blob staff.html b522d4e21c1474386d17fe9f1c161cf0177f740f
-          check_blob owner-ipad.html 13cdb378b79044af452e62cb61086316133786a5
+          check_blob owner.html fbb02e3ad8604511926977825fe0d42e6c60980a
+          check_blob member.html 5c981c0ec16d634ca5a81d21c10d0800933129cf
+          check_blob staff.html a8ef668952223457f03a59ad73b94ec8de0f306b
+          check_blob owner-ipad.html 0606586650a455efcce1cc182914abd5fd9e417e
           check_blob system-check.html dfb704190de2f21deac7ce3313b40447c4d30782
           check_blob config.js f40c3dea67031a41e861db74ada545a3790075d3
 
@@ -41,17 +41,18 @@ jobs:
         run: |
           set -euo pipefail
           test -f guide-center.html
+          test -f medical-guide-center-v122-archive.html
           test -f DPRO_TUTORIAL_MEDICAL_QUICK_START_V1.2.2.html
           test -f DPRO_TUTORIAL_MEDICAL_QUICK_START_V1.2.2.pdf
           test -f DPRO_TUTORIAL_MEDICAL_DETAILED_MANUAL_V1.2.2.html
           test -f DPRO_TUTORIAL_MEDICAL_DETAILED_MANUAL_V1.2.2.pdf
-          grep -q 'DPRO_TUTORIAL_NAVIGATION_V1.2.2' guide-center.html
-          grep -q 'First10 - exactly 10' guide-center.html
-          grep -q 'TARGET_MISSING' guide-center.html
-          grep -q '再試行' guide-center.html
-          grep -q '業務操作は自動実行しない' guide-center.html
-          grep -q 'DPRO_TUTORIAL_MEDICAL_QUICK_START_V1.2.2.pdf' guide-center.html
-          grep -q 'DPRO_TUTORIAL_MEDICAL_DETAILED_MANUAL_V1.2.2.pdf' guide-center.html
+          grep -q 'DPRO_TUTORIAL_NAVIGATION_V1.2.2' medical-guide-center-v122-archive.html
+          grep -q 'First10 - exactly 10' medical-guide-center-v122-archive.html
+          grep -q 'TARGET_MISSING' medical-guide-center-v122-archive.html
+          grep -q '再試行' medical-guide-center-v122-archive.html
+          grep -q '業務操作は自動実行しない' medical-guide-center-v122-archive.html
+          grep -q 'DPRO_TUTORIAL_MEDICAL_QUICK_START_V1.2.2.pdf' medical-guide-center-v122-archive.html
+          grep -q 'DPRO_TUTORIAL_MEDICAL_DETAILED_MANUAL_V1.2.2.pdf' medical-guide-center-v122-archive.html
           grep -q 'TARGET_MISSING' DPRO_TUTORIAL_MEDICAL_QUICK_START_V1.2.2.html
           grep -q 'TARGET_MISSING' DPRO_TUTORIAL_MEDICAL_DETAILED_MANUAL_V1.2.2.html
 
