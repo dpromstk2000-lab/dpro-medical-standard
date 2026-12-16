@@ -1,0 +1,179 @@
+name: DPRO MEDICAL proposal R3 reception capture 20261216
+on:
+  push:
+    branches: [medical-proposal-capture-20261216]
+    paths: ['.github/workflows/medical-proposal-reception-r3-20261216.yml']
+permissions:
+  contents: read
+concurrency:
+  group: medical-proposal-capture-20261216
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/medical-proposal-capture-20261216' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout immutable application source
+        uses: actions/checkout@v4
+        with:
+          ref: 6a8d2bafb0837e9c12c0c0469e66431105af5b1e
+          persist-credentials: false
+          path: capture-source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare isolated browser dependencies (before app execution)
+        shell: bash
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/medical-chromium
+        run: |
+          set -euo pipefail
+          python -m pip install playwright==1.51.0 Pillow==11.3.0
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk iproute2
+      - name: Capture existing demo screens in network namespace
+        shell: bash
+        env:
+          SOURCE_DIR: ${{ github.workspace }}/capture-source
+          CAPTURE_OUT: ${{ runner.temp }}/medical-proposal-r3-evidence
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/medical-chromium
+          CAPTURE_RUN_ID: ${{ github.run_id }}
+          CAPTURE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          CAPTURE_WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$CAPTURE_OUT"
+          test "$(git -C "$SOURCE_DIR" rev-parse HEAD)" = '6a8d2bafb0837e9c12c0c0469e66431105af5b1e'
+          test -z "$(git -C "$SOURCE_DIR" status --porcelain)"
+          # Verify the original main has not advanced before using fixed source.
+          test "$(git ls-remote https://github.com/dpromstk2000-lab/dpro-medical-standard.git refs/heads/main | cut -f1)" = '6a8d2bafb0837e9c12c0c0469e66431105af5b1e'
+          export CAPTURE_USER="$(id -un)" CAPTURE_PYTHON="$(command -v python)" CAPTURE_HOME="$HOME" CAPTURE_PATH="$PATH:/usr/sbin:/sbin" CAPTURE_SCRIPT="$RUNNER_TEMP/medical-capture.py"
+          cat > "$CAPTURE_SCRIPT" <<'PY'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          import os, json, threading, functools, http.server, hashlib, subprocess, sys, shutil, datetime, urllib.parse
+          ROOT=Path(os.environ['SOURCE_DIR']).resolve(); OUT=Path(os.environ['CAPTURE_OUT']).resolve(); OUT.mkdir(parents=True,exist_ok=True)
+          SHA='6a8d2bafb0837e9c12c0c0469e66431105af5b1e'
+          assert subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'],text=True).strip()==SHA
+          # No external interface or route is permitted in the dedicated namespace.
+          links=json.loads(subprocess.check_output(['ip','-j','link','show'],text=True)); routes=json.loads(subprocess.check_output(['ip','-j','route','show','table','all'],text=True)); routes6=json.loads(subprocess.check_output(['ip','-6','-j','route','show','table','all'],text=True))
+          assert [x['ifname'] for x in links]==['lo'] and 'UP' in links[0]['flags'] and all(r.get('dev') in ('lo',None) and r.get('type') in ('local','broadcast','unreachable','prohibit','blackhole',None) and not r.get('gateway') for r in routes+routes6), 'network isolation failed'
+          tracked=set(subprocess.check_output(['git','-C',str(ROOT),'ls-files','-z'],text=True).split('\0'))
+          allowed={p for p in tracked if Path(p).suffix.lower() in {'.html','.js','.css','.json','.png','.jpg','.jpeg','.webp','.svg','.ico','.woff','.woff2','.ttf','.gif'} and not p.startswith('.') and (ROOT/p).is_file() and not (ROOT/p).is_symlink() and (ROOT/p).resolve().is_relative_to(ROOT)}
+          http_requests=[]; blocked=[]; writes=[]; unknown=[]; errors=[]; results=[]; images=[]
+          class H(http.server.SimpleHTTPRequestHandler):
+           def log_message(self,*args): pass
+           def do_GET(self): self.checked(super().do_GET)
+           def do_HEAD(self): self.checked(super().do_HEAD)
+           def do_POST(self): writes.append(['POST',self.path]); self.send_error(405)
+           def checked(self,fn):
+            path=urllib.parse.unquote(urllib.parse.urlsplit(self.path).path).lstrip('/')
+            if path not in allowed: unknown.append(path); self.send_error(404); return
+            http_requests.append([self.command,path]); fn()
+          srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=str(ROOT))); threading.Thread(target=srv.serve_forever,daemon=True).start(); BASE=f'http://127.0.0.1:{srv.server_port}/'
+          def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+          def capture(name,pg,source,role,condition,selector=None):
+           target=pg.locator(selector) if selector else pg.locator('body'); target.wait_for(state='visible'); pg.evaluate('document.fonts.ready'); pg.wait_for_timeout(250)
+           assert not pg.locator('#clinic-runtime-error:visible').count(), 'clinic runtime error'
+           f=OUT/(name+'.png'); (target.screenshot(path=str(f),animations='disabled') if selector else pg.screenshot(path=str(f),full_page=True,animations='disabled'))
+           from PIL import Image
+           with Image.open(f) as im: w,h=im.size
+           assert w>=250 and h>=160
+           images.append(dict(name=f.name,source=source,role=role,condition=condition,sha256=digest(f),width=w,height=h,viewport=pg.viewport_size,url=pg.url.replace(BASE,'localhost/')))
+          def check(name,fn,required=True):
+           before=len(images); err=len(errors); missing=len(unknown); write=len(writes)
+           try:
+            fn(); assert len(errors)==err,'page exception'; assert len(writes)==write,'non-GET attempted'; assert len(unknown)==missing,'unrecognized local resource'; assert len(images)>before,'no image'
+            results.append(dict(name=name,status='PASS',required=required)); print('PASS',name,flush=True)
+           except Exception as e:
+            for item in images[before:]: (OUT/item['name']).unlink(missing_ok=True)
+            del images[before:]; results.append(dict(name=name,status='FAIL',required=required,reason=str(e)[:1000])); print('FAIL',name,str(e)[:250],flush=True)
+          with sync_playwright() as p:
+           b=p.chromium.launch(args=['--disable-background-networking','--disable-sync','--no-first-run'])
+           def ctx(w,h,mode=None):
+            c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=1,has_touch=w<1100,is_mobile=w<500,service_workers='block',accept_downloads=False)
+            c.set_default_timeout(8000)
+            def route(r):
+             q=r.request; u=urllib.parse.urlsplit(q.url)
+             if q.method not in ('GET','HEAD'): writes.append([q.method,u.scheme,u.netloc,u.path]); r.abort(); return
+             if not q.url.startswith(BASE): blocked.append([q.method,u.scheme,u.netloc,u.path]); r.abort(); return
+             path=urllib.parse.unquote(u.path).lstrip('/')
+             if path == "favicon.ico" and path not in allowed: blocked.append([q.method,u.scheme,u.netloc,u.path]); r.abort(); return
+             if path not in allowed: unknown.append(path); r.abort(); return
+             r.continue_()
+            c.route('**/*',route)
+            if hasattr(c,'route_web_socket'): c.route_web_socket('**/*',lambda ws:ws.close())
+            c.on('page',lambda pg:pg.on('pageerror',lambda e:errors.append(str(e)[:500])))
+            if mode=='staff': c.add_init_script("window.DPRO_MEDICAL_CLINIC_RUNTIME_INPUT=Object.freeze({environmentMode:'demo',mockMode:true,explicitMockSelector:true,apiBaseUrl:''});")
+            if mode=='patient':
+             c.add_init_script("window.DPRO_MEDICAL_RUNTIME_INPUT=Object.freeze({environmentMode:'demo',mockMode:true,apiBaseUrl:'',clinicId:''});\n"+(ROOT/'patient-mock-data.js').read_text(encoding='utf-8'))
+            if mode=='eligible':
+             # Use original mock factory; adjust only its in-memory fictional confirmed appointment to fixed Tokyo test time.
+             c.add_init_script("window.DPRO_MEDICAL_RUNTIME_INPUT=Object.freeze({environmentMode:'demo',mockMode:true,apiBaseUrl:'',clinicId:''});\n"+(ROOT/'patient-mock-data.js').read_text(encoding='utf-8')+"\n"+"""(()=>{const m=window.DPRO_MEDICAL_PATIENT_MOCK; const a=m.appointments.find(x=>x.appointment_id==='mock_appointment_001'); if(!a||a.status!=='confirmed')throw Error('fixture mismatch'); a.appointment_date='2026-12-16';a.start_at='2026-12-16T09:00:00+09:00';a.end_at='2026-12-16T09:30:00+09:00';})();""")
+            return c
+           def go(pg,path): pg.goto(BASE+path,wait_until='load'); pg.wait_for_timeout(300); assert pg.url.startswith(BASE)
+           diagnostics={}
+           def inspect(pg):
+            return pg.evaluate("""async()=>{const m=window.DPRO_MEDICAL_PATIENT_MOCK;const runtime=await DPRO_MEDICAL_PATIENT_API.prepareRuntime();const a=DPRO_MEDICAL_PATIENT_API.createPatientApiAdapter(runtime);const t=await a.getPatientTop();return {runtime,now:new Date().toISOString(),tokyoDate:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),appointments:m.appointments.map(({appointment_id,appointment_date,start_at,end_at,status})=>({appointment_id,appointment_date,start_at,end_at,status})),checkin:t.data.context.patient_ui?.checkin||t.data.context.patientUi?.checkin||{},feature_queue:t.data.feature_flags.feature_queue,visible_error:document.querySelector('#errorBox')?.classList.contains('hidden')?null:document.querySelector('#errorBox')?.innerText,accept_disabled:document.querySelector('#acceptBtn')?.disabled,queue:m.queue_entries.map(({appointment_id,queue_number,status})=>({appointment_id,queue_number,status}))}}""")
+           c=ctx(390,844,'patient');pg=c.new_page()
+           try:
+            go(pg,'patient-reception.html?demo=1');pg.locator('#errorBox:visible').wait_for();diagnostics['original']=inspect(pg);print('ORIGINAL',json.dumps(diagnostics['original'],ensure_ascii=False),flush=True)
+            assert '現在受付可能な本日の予約はありません' in diagnostics['original']['visible_error'],'original failure differs'
+            assert all(a['appointment_date']!=diagnostics['original']['tokyoDate'] for a in diagnostics['original']['appointments']),'original date hypothesis not established'
+            results.append(dict(name='R2 failure reproduction',status='PASS',required=True))
+           except Exception as e:results.append(dict(name='R2 failure reproduction',status='FAIL',required=True,reason=str(e)))
+           finally:c.close()
+           c=ctx(390,844,'eligible');pg=c.new_page()
+           try:
+            # Browser-only clock, fixed at 09:10 JST; no source or production configuration changes.
+            pg.clock.set_fixed_time(datetime.datetime(2026,12,16,0,10,tzinfo=datetime.timezone.utc))
+            go(pg,'patient-reception.html?demo=1');pg.wait_for_function("!document.querySelector('#acceptBtn').disabled && document.querySelector('#appointmentSelect').options.length>1");diagnostics['eligible_before']=inspect(pg)
+            def choose():
+             assert not diagnostics['eligible_before']['visible_error'];assert diagnostics['eligible_before']['runtime']=='demo_mock';pg.locator('#appointmentSelect').select_option('mock_appointment_001');capture('patient-reception-selection',pg,'patient-reception.html','患者スマホ','既存demo_mock・架空確定予約を当日09:00〜09:30に設定・ブラウザ時計09:10 JST固定・模擬選択')
+            check('eligible reception selection',choose)
+            def accept():
+             pg.locator('#acceptBtn').click();pg.locator('#accepted:visible').wait_for();assert pg.locator('#accepted h2').inner_text()=='受付しました';diagnostics['accepted']=inspect(pg);diagnostics['accepted']['displayed_queue_number']=pg.locator('#queueNumber').inner_text();diagnostics['accepted']['displayed_status']=pg.locator('#queueStatus').inner_text();assert diagnostics['accepted']['appointments'][0]['status']=='checked_in';assert not diagnostics['accepted']['visible_error'];capture('patient-reception-accepted',pg,'patient-reception.html','患者スマホ','既存mock_check_inによる模擬受付成功・受付番号の表示値も原状記録')
+            check('mock reception state transition',accept)
+            def queue():
+             q=pg.evaluate("""async()=>{const a=DPRO_MEDICAL_PATIENT_API.createPatientApiAdapter(await DPRO_MEDICAL_PATIENT_API.prepareRuntime());const w=await a.getWaitStatus();return {queue_number:w.data.queue.queue_number,status:w.data.queue.status,appointment_id:w.data.queue.appointment_id}}""");diagnostics['same_page_wait_adapter']=q;assert q['appointment_id']=='mock_appointment_001' and q['status']=='waiting';results.append(dict(name='same-page wait adapter fixture',status='PASS',required=True));print('WAIT ADAPTER',q,flush=True)
+            try:queue()
+            except Exception as e:results.append(dict(name='same-page wait adapter fixture',status='FAIL',required=True,reason=str(e)))
+            if diagnostics.get('accepted',{}).get('displayed_queue_number')!=str(diagnostics.get('same_page_wait_adapter',{}).get('queue_number')):
+             results.append(dict(name='queue number presentation matches fixture',status='FAIL',required=False,reason='mock returns nested queue; accepted UI reads top-level fields. No DOM or response modification.'))
+            else:results.append(dict(name='queue number presentation matches fixture',status='PASS',required=False))
+           except Exception as e:results.append(dict(name='eligible bootstrap',status='FAIL',required=True,reason=str(e)))
+           finally:c.close()
+           b.close()
+          report=dict(source_sha=SHA,run_id=os.environ.get('CAPTURE_RUN_ID'),run_attempt=os.environ.get('CAPTURE_RUN_ATTEMPT'),workflow_commit=os.environ.get('CAPTURE_WORKFLOW_SHA'),timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),isolation={'interfaces':links,'routes_ipv4':routes,'routes_ipv6':routes6},results=results,images=images,diagnostics=diagnostics,requests=http_requests,blocked=blocked,writes=writes,unknown=unknown,page_errors=errors)
+          (OUT/'capture-r3-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2));(OUT/'commit-sha.txt').write_text(SHA+'\n');print('TOTAL',sum(x['status']=='PASS' for x in results),sum(x['status']=='FAIL' for x in results),'images',len(images),'blocked',len(blocked),'writes',len(writes),'unknown',len(unknown),'errors',len(errors),flush=True)
+          assert not subprocess.check_output(['git','-C',str(ROOT),'status','--porcelain','--untracked-files=no'],text=True).strip(),'source modified'
+          srv.shutdown();sys.exit(int(bool(writes or unknown or errors or any(x['required'] and x['status']=='FAIL' for x in results))))
+          PY
+          python -m py_compile "$CAPTURE_SCRIPT"
+          # No host network interfaces are inherited. Bring up loopback ONLY.
+          # No GitHub token, secret, auth state or original environment passed to browser.
+          sudo --preserve-env=CAPTURE_USER,CAPTURE_PYTHON,CAPTURE_HOME,CAPTURE_PATH,CAPTURE_SCRIPT,SOURCE_DIR,CAPTURE_OUT,PLAYWRIGHT_BROWSERS_PATH,CAPTURE_RUN_ID,CAPTURE_RUN_ATTEMPT,CAPTURE_WORKFLOW_SHA unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set lo up
+            ip -brief link
+            ip route show
+            ip -6 route show
+            exec runuser -u "$CAPTURE_USER" -- env -i HOME="$CAPTURE_HOME" PATH="$CAPTURE_PATH" LANG=C.UTF-8 TZ=Asia/Tokyo SOURCE_DIR="$SOURCE_DIR" CAPTURE_OUT="$CAPTURE_OUT" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" CAPTURE_RUN_ID="$CAPTURE_RUN_ID" CAPTURE_RUN_ATTEMPT="$CAPTURE_RUN_ATTEMPT" CAPTURE_WORKFLOW_SHA="$CAPTURE_WORKFLOW_SHA" "$CAPTURE_PYTHON" "$CAPTURE_SCRIPT"
+          ' 2>&1 | tee "$CAPTURE_OUT/capture.log"
+          test -z "$(git -C "$SOURCE_DIR" status --porcelain)"
+      - name: Hash finalized evidence (including final log)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "${{ runner.temp }}/medical-proposal-r3-evidence"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+      - name: Upload only isolated screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: medical-proposal-reception-r3-20261216
+          path: ${{ runner.temp }}/medical-proposal-r3-evidence/
+          if-no-files-found: error
+          retention-days: 7
